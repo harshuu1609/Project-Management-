@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProjectFlow - Project Management Tool</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            box-sizing: border-box;
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .progress-bar {
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-full">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Main App Component
+        function App() {
+            const [projects, setProjects] = useState([]);
+            const [currentView, setCurrentView] = useState('dashboard');
+            const [selectedProject, setSelectedProject] = useState(null);
+
+            // Load data from localStorage on mount
+            useEffect(() => {
+                const savedProjects = localStorage.getItem('projectflow-projects');
+                if (savedProjects) {
+                    setProjects(JSON.parse(savedProjects));
+                } else {
+                    // Demo data
+                    const demoProjects = [
+                        {
+                            id: 1,
+                            name: "Website Redesign",
+                            description: "Complete overhaul of company website",
+                            deadline: "2024-02-15",
+                            status: "active",
+                            tasks: [
+                                { id: 1, title: "Design mockups", assignee: "Sarah", status: "completed", priority: "high" },
+                                { id: 2, title: "Frontend development", assignee: "Mike", status: "in-progress", priority: "high" },
+                                { id: 3, title: "Content writing", assignee: "Emma", status: "pending", priority: "medium" }
+                            ]
+                        }
+                    ];
+                    setProjects(demoProjects);
+                }
+            }, []);
+
+            // Save to localStorage whenever projects change
+            useEffect(() => {
+                localStorage.setItem('projectflow-projects', JSON.stringify(projects));
+            }, [projects]);
+
+            const addProject = (project) => {
+                const newProject = {
+                    ...project,
+                    id: Date.now(),
+                    tasks: [],
+                    status: 'active'
+                };
+                setProjects([...projects, newProject]);
+            };
+
+            const updateProject = (projectId, updates) => {
+                setProjects(projects.map(p => 
+                    p.id === projectId ? { ...p, ...updates } : p
+                ));
+            };
+
+            const deleteProject = (projectId) => {
+                setProjects(projects.filter(p => p.id !== projectId));
+                if (selectedProject?.id === projectId) {
+                    setSelectedProject(null);
+                    setCurrentView('dashboard');
+                }
+            };
+
+            const addTask = (projectId, task) => {
+                const newTask = {
+                    ...task,
+                    id: Date.now(),
+                    status: 'pending'
+                };
+                updateProject(projectId, {
+                    tasks: [...(projects.find(p => p.id === projectId)?.tasks || []), newTask]
+                });
+            };
+
+            const updateTask = (projectId, taskId, updates) => {
+                const project = projects.find(p => p.id === projectId);
+                if (project) {
+                    const updatedTasks = project.tasks.map(t => 
+                        t.id === taskId ? { ...t, ...updates } : t
+                    );
+                    updateProject(projectId, { tasks: updatedTasks });
+                }
+            };
+
+            const deleteTask = (projectId, taskId) => {
+                const project = projects.find(p => p.id === projectId);
+                if (project) {
+                    const updatedTasks = project.tasks.filter(t => t.id !== taskId);
+                    updateProject(projectId, { tasks: updatedTasks });
+                }
+            };
+
+            return (
+                <div className="min-h-full">
+                    <Header currentView={currentView} setCurrentView={setCurrentView} />
+                    <main className="max-w-7xl mx-auto px-4 py-8">
+                        {currentView === 'dashboard' && (
+                            <Dashboard 
+                                projects={projects} 
+                                setCurrentView={setCurrentView}
+                                setSelectedProject={setSelectedProject}
+                                deleteProject={deleteProject}
+                            />
+                        )}
+                        {currentView === 'create-project' && (
+                            <CreateProject 
+                                onSave={addProject}
+                                setCurrentView={setCurrentView}
+                            />
+                        )}
+                        {currentView === 'project-detail' && selectedProject && (
+                            <ProjectDetail 
+                                project={selectedProject}
+                                updateProject={updateProject}
+                                addTask={addTask}
+                                updateTask={updateTask}
+                                deleteTask={deleteTask}
+                                setCurrentView={setCurrentView}
+                            />
+                        )}
+                    </main>
+                </div>
+            );
+        }
+
+        // Header Component
+        function Header({ currentView, setCurrentView }) {
+            return (
+                <header className="bg-white shadow-sm border-b">
+                    <div className="max-w-7xl mx-auto px-4 py-4">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center space-x-4">
+                                <h1 className="text-2xl font-bold text-indigo-600 cursor-pointer"
+                                    onClick={() => setCurrentView('dashboard')}>
+                                    📋 ProjectFlow
+                                </h1>
+                                <nav className="flex space-x-6">
+                                    <button 
+                                        onClick={() => setCurrentView('dashboard')}
+                                        className={`px-3 py-2 rounded-md text-sm font-medium ${
+                                            currentView === 'dashboard' 
+                                                ? 'bg-indigo-100 text-indigo-700' 
+                                                : 'text-gray-600 hover:text-gray-900'
+                                        }`}>
+                                        Dashboard
+                                    </button>
+                                </nav>
+                            </div>
+                            <button 
+                                onClick={() => setCurrentView('create-project')}
+                                className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors">
+                                + New Project
+                            </button>
+                        </div>
+                    </div>
+                </header>
+            );
+        }
+
+        // Dashboard Component
+        function Dashboard({ projects, setCurrentView, setSelectedProject, deleteProject }) {
+            const totalTasks = projects.reduce((sum, p) => sum + p.tasks.length, 0);
+            const completedTasks = projects.reduce((sum, p) => 
+                sum + p.tasks.filter(t => t.status === 'completed').length, 0
+            );
+            const activeProjects = projects.filter(p => p.status === 'active').length;
+
+            const handleProjectClick = (project) => {
+                setSelectedProject(project);
+                setCurrentView('project-detail');
+            };
+
+            const handleDeleteProject = (e, projectId) => {
+                e.stopPropagation();
+                deleteProject(projectId);
+            };
+
+            return (
+                <div className="fade-in">
+                    <div className="mb-8">
+                        <h2 className="text-3xl font-bold text-gray-900 mb-2">Project Dashboard</h2>
+                        <p className="text-gray-600">Manage your projects and track progress</p>
+                    </div>
+
+                    {/* Stats Cards */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                        <div className="bg-white p-6 rounded-xl shadow-sm border">
+                            <div className="flex items-center">
+                                <div className="p-3 bg-blue-100 rounded-lg">
+                                    <span className="text-2xl">📊</span>
+                                </div>
+                                <div className="ml-4">
+                                    <p className="text-sm font-medium text-gray-600">Active Projects</p>
+                                    <p className="text-2xl font-bold text-gray-900">{activeProjects}</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="bg-white p-6 rounded-xl shadow-sm border">
+                            <div className="flex items-center">
+                                <div className="p-3 bg-green-100 rounded-lg">
+                                    <span className="text-2xl">✅</span>
+                                </div>
+                                <div className="ml-4">
+                                    <p className="text-sm font-medium text-gray-600">Completed Tasks</p>
+                                    <p className="text-2xl font-bold text-gray-900">{completedTasks}</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="bg-white p-6 rounded-xl shadow-sm border">
+                            <div className="flex items-center">
+                                <div className="p-3 bg-orange-100 rounded-lg">
+                                    <span className="text-2xl">📋</span>
+                                </div>
+                                <div className="ml-4">
+                                    <p className="text-sm font-medium text-gray-600">Total Tasks</p>
+                                    <p className="text-2xl font-bold text-gray-900">{totalTasks}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Projects Grid */}
+                    <div className="bg-white rounded-xl shadow-sm border">
+                        <div className="p-6 border-b">
+                            <h3 className="text-lg font-semibold text-gray-900">Your Projects</h3>
+                        </div>
+                        <div className="p-6">
+                            {projects.length === 0 ? (
+                                <div className="text-center py-12">
+                                    <span className="text-6xl mb-4 block">📁</span>
+                                    <h3 className="text-lg font-medium text-gray-900 mb-2">No projects yet</h3>
+                                    <p className="text-gray-600 mb-4">Create your first project to get started</p>
+                                    <button 
+                                        onClick={() => setCurrentView('create-project')}
+                                        className="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 transition-colors">
+                                        Create Project
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                    {projects.map(project => (
+                                        <ProjectCard 
+                                            key={project.id} 
+                                            project={project} 
+                                            onClick={() => handleProjectClick(project)}
+                                            onDelete={(e) => handleDeleteProject(e, project.id)}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Project Card Component
+        function ProjectCard({ project, onClick, onDelete }) {
+            const completedTasks = project.tasks.filter(t => t.status === 'completed').length;
+            const totalTasks = project.tasks.length;
+            const progress = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+            
+            const daysUntilDeadline = Math.ceil(
+                (new Date(project.deadline) - new Date()) / (1000 * 60 * 60 * 24)
+            );
+
+            return (
+                <div 
+                    className="bg-gray-50 p-6 rounded-lg border hover:shadow-md transition-shadow cursor-pointer"
+                    onClick={onClick}>
+                    <div className="flex justify-between items-start mb-4">
+                        <h4 className="text-lg font-semibold text-gray-900 truncate">{project.name}</h4>
+                        <button 
+                            onClick={onDelete}
+                            className="text-gray-400 hover:text-red-500 transition-colors">
+                            🗑️
+                        </button>
+                    </div>
+                    <p className="text-gray-600 text-sm mb-4 line-clamp-2">{project.description}</p>
+                    
+                    <div className="mb-4">
+                        <div className="flex justify-between text-sm text-gray-600 mb-1">
+                            <span>Progress</span>
+                            <span>{completedTasks}/{totalTasks} tasks</span>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-2">
+                            <div 
+                                className="bg-indigo-600 h-2 rounded-full progress-bar"
+                                style={{ width: `${progress}%` }}>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex justify-between items-center text-sm">
+                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                            project.status === 'active' 
+                                ? 'bg-green-100 text-green-800' 
+                                : 'bg-gray-100 text-gray-800'
+                        }`}>
+                            {project.status}
+                        </span>
+                        <span className={`text-xs ${
+                            daysUntilDeadline < 0 
+                                ? 'text-red-600' 
+                                : daysUntilDeadline <= 7 
+                                    ? 'text-orange-600' 
+                                    : 'text-gray-600'
+                        }`}>
+                            {daysUntilDeadline < 0 
+                                ? `${Math.abs(daysUntilDeadline)} days overdue`
+                                : `${daysUntilDeadline} days left`
+                            }
+                        </span>
+                    </div>
+                </div>
+            );
+        }
+
+        // Create Project Component
+        function CreateProject({ onSave, setCurrentView }) {
+            const [formData, setFormData] = useState({
+                name: '',
+                description: '',
+                deadline: ''
+            });
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (formData.name && formData.deadline) {
+                    onSave(formData);
+                    setCurrentView('dashboard');
+                }
+            };
+
+            const handleChange = (e) => {
+                setFormData({
+                    ...formData,
+                    [e.target.name]: e.target.value
+                });
+            };
+
+            return (
+                <div className="fade-in max-w-2xl mx-auto">
+                    <div className="bg-white rounded-xl shadow-sm border">
+                        <div className="p-6 border-b">
+                            <h2 className="text-2xl font-bold text-gray-900">Create New Project</h2>
+                            <p className="text-gray-600 mt-1">Set up your project details and start managing tasks</p>
+                        </div>
+                        <form onSubmit={handleSubmit} className="p-6 space-y-6">
+                            <div>
+                                <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-2">
+                                    Project Name *
+                                </label>
+                                <input
+                                    type="text"
+                                    id="name"
+                                    name="name"
+                                    value={formData.name}
+                                    onChange={handleChange}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                                    placeholder="Enter project name"
+                                    required
+                                />
+                            </div>
+
+                            <div>
+                                <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-2">
+                                    Description
+                                </label>
+                                <textarea
+                                    id="description"
+                                    name="description"
+                                    value={formData.description}
+                                    onChange={handleChange}
+                                    rows={4}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                                    placeholder="Describe your project goals and objectives"
+                                />
+                            </div>
+
+                            <div>
+                                <label htmlFor="deadline" className="block text-sm font-medium text-gray-700 mb-2">
+                                    Deadline *
+                                </label>
+                                <input
+                                    type="date"
+                                    id="deadline"
+                                    name="deadline"
+                                    value={formData.deadline}
+                                    onChange={handleChange}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                                    required
+                                />
+                            </div>
+
+                            <div className="flex space-x-4 pt-4">
+                                <button
+                                    type="submit"
+                                    className="flex-1 bg-indigo-600 text-white py-2 px-4 rounded-lg hover:bg-indigo-700 transition-colors">
+                                    Create Project
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setCurrentView('dashboard')}
+                                    className="flex-1 bg-gray-200 text-gray-800 py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors">
+                                    Cancel
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            );
+        }
+
+        // Project Detail Component
+        function ProjectDetail({ project, updateProject, addTask, updateTask, deleteTask, setCurrentView }) {
+            const [showTaskForm, setShowTaskForm] = useState(false);
+            const [taskForm, setTaskForm] = useState({
+                title: '',
+                assignee: '',
+                priority: 'medium'
+            });
+
+            const handleTaskSubmit = (e) => {
+                e.preventDefault();
+                if (taskForm.title) {
+                    addTask(project.id, taskForm);
+                    setTaskForm({ title: '', assignee: '', priority: 'medium' });
+                    setShowTaskForm(false);
+                }
+            };
+
+            const handleTaskChange = (e) => {
+                setTaskForm({
+                    ...taskForm,
+                    [e.target.name]: e.target.value
+                });
+            };
+
+            const handleStatusChange = (taskId, newStatus) => {
+                updateTask(project.id, taskId, { status: newStatus });
+            };
+
+            const completedTasks = project.tasks.filter(t => t.status === 'completed').length;
+            const progress = project.tasks.length > 0 ? (completedTasks / project.tasks.length) * 100 : 0;
+
+            return (
+                <div className="fade-in">
+                    <div className="mb-6">
+                        <button 
+                            onClick={() => setCurrentView('dashboard')}
+                            className="text-indigo-600 hover:text-indigo-800 mb-4 flex items-center">
+                            ← Back to Dashboard
+                        </button>
+                        <div className="bg-white rounded-xl shadow-sm border p-6">
+                            <div className="flex justify-between items-start mb-4">
+                                <div>
+                                    <h1 className="text-3xl font-bold text-gray-900">{project.name}</h1>
+                                    <p className="text-gray-600 mt-2">{project.description}</p>
+                                </div>
+                                <span className={`px-3 py-1 rounded-full text-sm font-medium ${
+                                    project.status === 'active' 
+                                        ? 'bg-green-100 text-green-800' 
+                                        : 'bg-gray-100 text-gray-800'
+                                }`}>
+                                    {project.status}
+                                </span>
+                            </div>
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <div>
+                                    <p className="text-sm text-gray-600">Deadline</p>
+                                    <p className="text-lg font-semibold">{new Date(project.deadline).toLocaleDateString()}</p>
+                                </div>
+                                <div>
+                                    <p className="text-sm text-gray-600">Progress</p>
+                                    <div className="flex items-center space-x-2">
+                                        <div className="flex-1 bg-gray-200 rounded-full h-2">
+                                            <div 
+                                                className="bg-indigo-600 h-2 rounded-full progress-bar"
+                                                style={{ width: `${progress}%` }}>
+                                            </div>
+                                        </div>
+                                        <span className="text-sm font-medium">{Math.round(progress)}%</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <p className="text-sm text-gray-600">Tasks</p>
+                                    <p className="text-lg font-semibold">{completedTasks}/{project.tasks.length}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Tasks Section */}
+                    <div className="bg-white rounded-xl shadow-sm border">
+                        <div className="p-6 border-b flex justify-between items-center">
+                            <h2 className="text-xl font-semibold text-gray-900">Tasks</h2>
+                            <button 
+                                onClick={() => setShowTaskForm(!showTaskForm)}
+                                className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors">
+                                + Add Task
+                            </button>
+                        </div>
+
+                        {showTaskForm && (
+                            <div className="p-6 border-b bg-gray-50">
+                                <form onSubmit={handleTaskSubmit} className="space-y-4">
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                        <div>
+                                            <label htmlFor="task-title" className="block text-sm font-medium text-gray-700 mb-1">
+                                                Task Title *
+                                            </label>
+                                            <input
+                                                type="text"
+                                                id="task-title"
+                                                name="title"
+                                                value={taskForm.title}
+                                                onChange={handleTaskChange}
+                                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                                                placeholder="Enter task title"
+                                                required
+                                            />
+                                        </div>
+                                        <div>
+                                            <label htmlFor="task-assignee" className="block text-sm font-medium text-gray-700 mb-1">
+                                                Assignee
+                                            </label>
+                                            <input
+                                                type="text"
+                                                id="task-assignee"
+                                                name="assignee"
+                                                value={taskForm.assignee}
+                                                onChange={handleTaskChange}
+                                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                                                placeholder="Assign to team member"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label htmlFor="task-priority" className="block text-sm font-medium text-gray-700 mb-1">
+                                                Priority
+                                            </label>
+                                            <select
+                                                id="task-priority"
+                                                name="priority"
+                                                value={taskForm.priority}
+                                                onChange={handleTaskChange}
+                                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                                <option value="low">Low</option>
+                                                <option value="medium">Medium</option>
+                                                <option value="high">High</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div className="flex space-x-3">
+                                        <button
+                                            type="submit"
+                                            className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors">
+                                            Add Task
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowTaskForm(false)}
+                                            className="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-300 transition-colors">
+                                            Cancel
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        )}
+
+                        <div className="p-6">
+                            {project.tasks.length === 0 ? (
+                                <div className="text-center py-8">
+                                    <span className="text-4xl mb-4 block">📝</span>
+                                    <h3 className="text-lg font-medium text-gray-900 mb-2">No tasks yet</h3>
+                                    <p className="text-gray-600">Add your first task to start tracking progress</p>
+                                </div>
+                            ) : (
+                                <div className="space-y-3">
+                                    {project.tasks.map(task => (
+                                        <TaskItem 
+                                            key={task.id} 
+                                            task={task} 
+                                            onStatusChange={(status) => handleStatusChange(task.id, status)}
+                                            onDelete={() => deleteTask(project.id, task.id)}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Task Item Component
+        function TaskItem({ task, onStatusChange, onDelete }) {
+            const priorityColors = {
+                low: 'bg-gray-100 text-gray-800',
+                medium: 'bg-yellow-100 text-yellow-800',
+                high: 'bg-red-100 text-red-800'
+            };
+
+            const statusColors = {
+                pending: 'bg-gray-100 text-gray-800',
+                'in-progress': 'bg-blue-100 text-blue-800',
+                completed: 'bg-green-100 text-green-800'
+            };
+
+            return (
+                <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border">
+                    <div className="flex items-center space-x-4 flex-1">
+                        <input
+                            type="checkbox"
+                            checked={task.status === 'completed'}
+                            onChange={(e) => onStatusChange(e.target.checked ? 'completed' : 'pending')}
+                            className="w-5 h-5 text-indigo-600 rounded focus:ring-indigo-500"
+                        />
+                        <div className="flex-1">
+                            <h4 className={`font-medium ${task.status === 'completed' ? 'line-through text-gray-500' : 'text-gray-900'}`}>
+                                {task.title}
+                            </h4>
+                            {task.assignee && (
+                                <p className="text-sm text-gray-600">Assigned to: {task.assignee}</p>
+                            )}
+                        </div>
+                    </div>
+                    <div className="flex items-center space-x-3">
+                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${priorityColors[task.priority]}`}>
+                            {task.priority}
+                        </span>
+                        <select
+                            value={task.status}
+                            onChange={(e) => onStatusChange(e.target.value)}
+                            className="text-sm border border-gray-300 rounded px-2 py-1 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            <option value="pending">Pending</option>
+                            <option value="in-progress">In Progress</option>
+                            <option value="completed">Completed</option>
+                        </select>
+                        <button 
+                            onClick={onDelete}
+                            className="text-gray-400 hover:text-red-500 transition-colors">
+                            🗑️
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        // Render the app
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9929896b250c320b',t:'MTc2MTE0MTc5My4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
